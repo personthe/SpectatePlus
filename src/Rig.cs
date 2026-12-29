@@ -6,7 +6,13 @@ namespace SpectatePlus
     // The camera handle, the preview screen and the desktop camera. Destroying it removes all three.
     internal class Rig : MonoBehaviour
     {
-        private Handle _camHandle, _screenHandle, _mountHandle, _tripodHandle;
+        private Handle _camHandle, _screenHandle, _mountHandle, _tripodHandle, _guideHandle;
+        private Material _blue;
+        private IconButton _pin, _eye;
+        public bool Bare;              // everything but the eye button is hidden
+        private Vector3 _facing;       // your front, in body space: the guide mirrors the camera across you
+        private float _orbit;          // degrees of a 180 still to go
+        private float _aspect = 16f / 9f, _shownWidth, _restWidth, _shift;
         private Transform _legs;
         private readonly Transform[] _leg = new Transform[3];
         private bool _tripodPlaced;
@@ -67,6 +73,18 @@ namespace SpectatePlus
             BuildBody(_tripodHandle.transform);
             BuildLegs();
 
+            // guide: a see-through copy of a camera behind you, mirrored to where you can reach it
+            _guideHandle = MakeHandle("Guide", camPos, _camHandle.transform.rotation, 0.07f);
+            _guideHandle.InHandOffset = _camHandle.InHandOffset;
+            BuildGuide(_guideHandle.transform);
+            FaceNow();
+
+            int point = Menu.PointingLayer();
+            _pin = IconButton.Make(_screenHandle.transform, "Pin", Icons.Tripod(), _hidden, point);
+            _pin.Click = () => _screenHandle.World = !_screenHandle.World;
+            _eye = IconButton.Make(_screenHandle.transform, "Eye", Icons.Eye(), _hidden, point);
+            _eye.Click = () => Bare = !Bare;
+
             BuildCamera();
             _sceneMask = _spec.cullingMask;
             _menu = new GameObject("Menu").AddComponent<Menu>();
@@ -74,6 +92,7 @@ namespace SpectatePlus
             _menu.BringTripod = PlaceTripod;
             _menu.ReturnMount = _mountHandle.Return;
             _menu.FlipMount = _mountHandle.Flip;
+            _menu.Orbit = StartOrbit;
             _menu.Build(_hidden);
             _backdrop = _spec.gameObject.AddComponent<Backdrop>();
             _backdrop.Setup(_spec, transform);
@@ -152,7 +171,10 @@ namespace SpectatePlus
                 floor = hit.point.y;
             float height = Mathf.Max(0.05f, top.y - floor);
             float spread = Mathf.Min(0.35f, height * 0.25f);
-            Vector3 fwd = Vector3.ProjectOnPlane(t.forward, Vector3.up).normalized;
+            // pointing straight up or down, the legs take their direction from the top of the camera
+            Vector3 flat = Vector3.ProjectOnPlane(t.forward, Vector3.up);
+            if (flat.sqrMagnitude < 0.01f) flat = Vector3.ProjectOnPlane(t.up, Vector3.up);
+            Vector3 fwd = flat.normalized;
             for (int i = 0; i < 3; i++)
             {
                 Vector3 foot = top + Quaternion.Euler(0f, 180f + i * 120f, 0f) * fwd * spread - Vector3.up * height;
@@ -209,14 +231,134 @@ namespace SpectatePlus
 
         private void SizeScreen(float aspect)
         {
-            float w = Plugin.ScreenWidth.Value, h = w / aspect;
+            _aspect = aspect;
+            _shownWidth = 0f;
+            LayScreen();
+        }
+
+        private void LayScreen()
+        {
+            float w = Plugin.ScreenWidth.Value;
+            bool sizing = _menu != null && _menu.Sizing && _restWidth > 0f;
+            if (!sizing)
+            {
+                // the slider was let go: leave the picture where it is and bring the handle back to its middle
+                if (_shift != 0f)
+                {
+                    _screenHandle.transform.position += _screenHandle.transform.right * _shift;
+                    _screenHandle.Remember();
+                    _shift = 0f;
+                    _shownWidth = 0f;
+                }
+                _restWidth = w;
+            }
+            if (w == _shownWidth) return;
+            _shownWidth = w;
+            float h = w / _aspect;
+            // while the slider is held the right-hand edge stays put, so the menu does not move from under the laser
+            _shift = sizing ? (_restWidth - w) / 2f : 0f;
             _quad.localScale = new Vector3(w, h, 1f);
+            _quad.localPosition = new Vector3(_shift, 0f, 0f);
             _frame.localScale = new Vector3(w + 0.012f, h + 0.012f, 0.01f);
-            if (_menu == null) return;
+            _frame.localPosition = new Vector3(_shift, 0f, 0.008f);
+            // the screen's grab ball keeps clear of the icons above it
+            _screenHandle.Grip.GetComponent<SphereCollider>().radius = Mathf.Clamp(h * 0.45f, 0.03f, 0.09f);
+
+            // two icons along the top, from the left corner
+            float k = Mathf.Clamp(w / 0.32f, 0.8f, 2.5f), size = IconButton.Size * k;
+            float x = _shift - w / 2f - 0.006f + size / 2f, y = h / 2f + 0.006f + size * 0.6f;
+            _pin.Place(new Vector3(x, y, 0f), k);
+            _eye.Place(new Vector3(x + size * 1.15f, y, 0f), k);
+
+            if (_menu == null || sizing) return;
             // the menu hangs off the right-hand edge and grows with the screen
-            float k = w / 0.32f;
-            _menu.transform.localScale = Vector3.one * k;
-            _menu.transform.localPosition = new Vector3(w / 2f + 0.006f + Menu.Width * k / 2f, 0f, 0f);   // flush with the frame
+            float m = w / 0.32f;
+            _menu.transform.localScale = Vector3.one * m;
+            _menu.transform.localPosition = new Vector3(w / 2f + 0.006f + Menu.Width * m / 2f, 0f, 0f);   // flush with the frame
+        }
+
+        private void BuildGuide(Transform t)
+        {
+            _blue = new Material(Shader.Find("Sprites/Default"));
+            Color c = Menu.Show(new Color(0.25f, 0.6f, 1f));
+            c.a = 0.4f;
+            _blue.color = c;
+            Part(PrimitiveType.Cube, t, new Vector3(0f, 0f, -0.01f), new Vector3(0.09f, 0.06f, 0.07f), _blue);
+            GameObject lens = Part(PrimitiveType.Cylinder, t, new Vector3(0f, 0f, 0.038f), new Vector3(0.045f, 0.014f, 0.045f), _blue);
+            lens.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            Part(PrimitiveType.Sphere, t, new Vector3(0.03f, 0.036f, 0.01f), Vector3.one * 0.012f, _blue);
+        }
+
+        // which way you are facing now, kept relative to the body so stick turns carry it along
+        private void FaceNow()
+        {
+            Transform head = GM.CurrentPlayerBody.Head;
+            Vector3 fwd = Vector3.ProjectOnPlane(head.forward, Vector3.up);
+            if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.ProjectOnPlane(head.up, Vector3.up);
+            Vector3 origin;
+            Quaternion yaw;
+            Handle.Anchor(out origin, out yaw);
+            _facing = Quaternion.Inverse(yaw) * fwd.normalized;
+        }
+
+        private void StartOrbit()
+        {
+            if (_orbit > 0f) return;
+            FaceNow();
+            _orbit = 180f;
+        }
+
+        // the same place and aim on the other side of you
+        private void Mirror(Handle from, Handle to)
+        {
+            to.LocalPos = Vector3.Reflect(from.LocalPos, _facing);
+            to.LocalRot = Quaternion.LookRotation(
+                Vector3.Reflect(from.LocalRot * Vector3.forward, _facing),
+                Vector3.Reflect(from.LocalRot * Vector3.up, _facing));
+        }
+
+        private void FollowCamera(bool third)
+        {
+            bool camHeld = _camHandle.IsHeld || _camHandle.Puller != null;
+            bool guideHeld = _guideHandle.IsHeld || _guideHandle.Puller != null;
+            if (camHeld || guideHeld || !third) _orbit = 0f;
+            if (_orbit > 0f)
+            {
+                float step = Mathf.Min(_orbit, Time.deltaTime * 225f);
+                _orbit -= step;
+                Quaternion turn = Quaternion.Euler(0f, step, 0f);
+                _camHandle.LocalPos = turn * _camHandle.LocalPos;
+                _camHandle.LocalRot = turn * _camHandle.LocalRot;
+            }
+            if (guideHeld && !camHeld)
+            {
+                _guideHandle.Follow();
+                Mirror(_guideHandle, _camHandle);
+                _camHandle.Follow();
+            }
+            else
+            {
+                _camHandle.Follow();
+                Mirror(_camHandle, _guideHandle);
+                _guideHandle.Follow();
+            }
+        }
+
+        // brings a hidden preview back to where it first appeared
+        public void ResetWindow()
+        {
+            Bare = false;
+            Transform head = GM.CurrentPlayerBody.Head;
+            Vector3 fwd = Vector3.ProjectOnPlane(head.forward, Vector3.up);
+            if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.ProjectOnPlane(head.up, Vector3.up);
+            fwd.Normalize();
+            Vector3 pos = head.position + fwd * 0.6f - Vector3.Cross(Vector3.up, fwd) * 0.35f - Vector3.up * 0.3f;
+            _screenHandle.ForceBreakInteraction();
+            _screenHandle.Puller = null;
+            _screenHandle.World = false;
+            _screenHandle.transform.position = pos;
+            _screenHandle.transform.rotation = Quaternion.LookRotation(pos - head.position);
+            _screenHandle.Remember();
         }
 
         private void BuildCamera()
@@ -265,22 +407,37 @@ namespace SpectatePlus
         {
             if (GM.CurrentPlayerBody == null || _spec == null) return;
             ViewMode mode = Plugin.Mode.Value;
-            _camHandle.Follow();
+            FollowCamera(mode == ViewMode.ThirdPerson);
             _screenHandle.Follow();
             _mountHandle.Follow();
             _mountHandle.Preview(_mountModel);
             if (mode == ViewMode.Tripod && !_tripodPlaced) PlaceTripod();
             _tripodHandle.Follow();
 
-            Show(_camHandle, mode == ViewMode.ThirdPerson && !_menu.CameraHidden);
-            Show(_mountHandle, mode == ViewMode.Mount);
-            Show(_tripodHandle, mode == ViewMode.Tripod);
-            _legs.gameObject.SetActive(mode == ViewMode.Tripod);
+            bool seen = !Bare;
+            Show(_camHandle, seen && mode == ViewMode.ThirdPerson && !_menu.CameraHidden);
+            // the guide is for a camera behind you; one in front is already in reach
+            bool behind = Vector3.Dot(_camHandle.LocalPos, _facing) < 0f;
+            Show(_guideHandle, seen && mode == ViewMode.ThirdPerson && !_menu.CameraHidden && _orbit <= 0f
+                && (behind || _guideHandle.IsHeld || _guideHandle.Puller != null));
+            Show(_mountHandle, mode == ViewMode.Mount && seen);
+            Show(_tripodHandle, mode == ViewMode.Tripod && seen);
+            _legs.gameObject.SetActive(mode == ViewMode.Tripod && seen);
             if (mode == ViewMode.Tripod) StandLegs();
-            Show(_screenHandle, Plugin.ShowScreen.Value);
-            _feed.enabled = Plugin.ShowScreen.Value;
+
+            bool screen = Plugin.ShowScreen.Value;
+            Show(_screenHandle, screen);
+            _screenHandle.Grip.enabled = seen;
+            _quad.gameObject.SetActive(seen);
+            _frame.gameObject.SetActive(seen);
+            _pin.gameObject.SetActive(seen);
+            _menu.gameObject.SetActive(seen);
+            _feed.enabled = screen && seen;
+            LayScreen();
+            _pin.Draw(_screenHandle.World);
+            _eye.Draw(Bare);
             _menu.Mounted = _mountHandle.Clipped;
-            _menu.Refresh();
+            if (seen) _menu.Refresh();
 
             Vector3 origin;
             Quaternion yaw;
@@ -338,6 +495,10 @@ namespace SpectatePlus
             if (_screenHandle != null) _screenHandle.ForceBreakInteraction();
             if (_mountHandle != null) _mountHandle.ForceBreakInteraction();
             if (_tripodHandle != null) _tripodHandle.ForceBreakInteraction();
+            if (_guideHandle != null) _guideHandle.ForceBreakInteraction();
+            if (_pin != null) _pin.Dispose();
+            if (_eye != null) _eye.Dispose();
+            if (_blue != null) Destroy(_blue);
             if (_screenMat != null) Destroy(_screenMat);
             if (_dark != null) Destroy(_dark);
             if (_red != null) Destroy(_red);

@@ -10,7 +10,7 @@ namespace SpectatePlus
 {
     internal enum ViewMode { ThirdPerson, FirstPerson, Mount, Tripod }
 
-    [BepInPlugin(Guid, "SPECTATE+", "1.10.0")]
+    [BepInPlugin(Guid, "SPECTATE+", "1.11.0")]
     [BepInDependency("nrgill28.Sodalite", BepInDependency.DependencyFlags.HardDependency)]
     public class Plugin : BaseUnityPlugin
     {
@@ -50,6 +50,12 @@ namespace SpectatePlus
 
         private void Toggle()
         {
+            // hidden with the eye button: the wrist button brings the preview back instead of putting everything away
+            if (_rig != null && _rig.Bare)
+            {
+                _rig.ResetWindow();
+                return;
+            }
             if (_rig != null)
             {
                 Destroy(_rig.gameObject);

@@ -9,17 +9,19 @@ namespace SpectatePlus
     internal class Menu : MonoBehaviour
     {
         public const float Width = 0.160f;
-        private const float ButtonWidth = 0.146f, HalfWidth = 0.071f, Row = 0.027f, Step = 0.032f, Height = 0.204f;
+        private const float ButtonWidth = 0.146f, HalfWidth = 0.071f, Row = 0.027f, Step = 0.032f, Height = 0.236f;
         private const float Px = 0.03f / 56f;   // a 56 px button is 3 cm tall
         private const int TextSize = 64;
 
         public Backdrop Background;
         public bool CameraHidden;
-        public Action BringTripod, ReturnMount, FlipMount;
+        public Action BringTripod, ReturnMount, FlipMount, Orbit;
+        private float _slid = -1f;
+        public bool Sizing { get { return Time.time - _slid < 0.2f; } }
         public bool Mounted;
 
         private readonly List<MenuButton> _buttons = new List<MenuButton>();
-        private MenuButton _third, _first, _mount, _mountSplit, _return, _tripod, _camera, _scenery, _fov;
+        private MenuButton _third, _first, _mount, _mountSplit, _return, _tripod, _camera, _cameraSplit, _turn, _scenery, _fov, _size;
         private FancyText _title;
         private Transform _panel;
         private HotdogTab _tab;
@@ -74,11 +76,19 @@ namespace SpectatePlus
             _return.Click = () => ReturnMount();
             y -= Step;
             _camera = Make("Hide camera", Hex(0x92546a), 0f, y, ButtonWidth);
+            // in 3rd person the row splits to make room for the 180
+            _cameraSplit = Make("Hide camera", Hex(0x92546a), -side, y, HalfWidth);
+            _cameraSplit.Label.Scale(0.8f);
+            _turn = Make("180", Hex(0x44728c), side, y, HalfWidth);
+            _turn.Click = () => Orbit();
             y -= Step;
             _scenery = Make("Hide scenery", Hex(0x52794f), 0f, y, ButtonWidth);
             y -= Step;
             _fov = Make("FOV", Hex(0x44728c), 0f, y, ButtonWidth);
             _fov.Sideways = true;
+            y -= Step;
+            _size = Make("Size", Hex(0x44728c), 0f, y, ButtonWidth);
+            _size.Sideways = true;
 
             _third.Click = () => Plugin.Mode.Value = ViewMode.ThirdPerson;
             _first.Click = () => Plugin.Mode.Value = ViewMode.FirstPerson;
@@ -90,14 +100,21 @@ namespace SpectatePlus
                 else Plugin.Mode.Value = ViewMode.Tripod;
             };
             // in mount mode this button turns the mount camera round instead
-            _camera.Click = () =>
+            _camera.Click = _cameraSplit.Click = () =>
             {
                 if (Plugin.Mode.Value == ViewMode.Mount) FlipMount();
                 else CameraHidden = !CameraHidden;
             };
             _scenery.Click = () => Background.On = !Background.On;
             _fov.Slide = t => Plugin.Fov.Value = Mathf.Round(Mathf.Lerp(10f, 150f, t));
+            _size.Slide = t =>
+            {
+                _slid = Time.time;
+                Plugin.ScreenWidth.Value = Mathf.Round(Mathf.Lerp(SmallScreen, BigScreen, t) * 100f) / 100f;
+            };
         }
+
+        private const float SmallScreen = 0.15f, BigScreen = 1.2f;
 
         internal static Color Hex(int rgb)
         {
@@ -112,7 +129,7 @@ namespace SpectatePlus
         }
 
         // a layer the game's pointing laser can hit
-        private static int PointingLayer()
+        internal static int PointingLayer()
         {
             foreach (FVRViveHand hand in UnityEngine.Object.FindObjectsOfType<FVRViveHand>())
             {
@@ -221,12 +238,22 @@ namespace SpectatePlus
             _camera.Disabled = mode != ViewMode.ThirdPerson && !mount;
             _camera.On = CameraHidden && mode == ViewMode.ThirdPerson;
             _camera.Text = mount ? "Flip camera" : CameraHidden ? "Show camera" : "Hide camera";
+            bool third = mode == ViewMode.ThirdPerson;
+            _cameraSplit.On = _camera.On;
+            _cameraSplit.Text = _camera.Text;
+            Active(_camera, !third);
+            Active(_cameraSplit, third);
+            Active(_turn, third);
             _scenery.On = Background.On;
             _scenery.Text = Background.On ? "Show scenery" : "Hide scenery";
 
             float fov = Plugin.Fov.Value;
             _fov.Text = "FOV " + fov.ToString("0");
             _fov.Amount = Mathf.InverseLerp(10f, 150f, fov);
+
+            float width = Plugin.ScreenWidth.Value;
+            _size.Text = "Size " + (width * 100f).ToString("0");
+            _size.Amount = Mathf.InverseLerp(SmallScreen, BigScreen, width);
 
             for (int i = 0; i < _buttons.Count; i++)
                 _buttons[i].Draw();

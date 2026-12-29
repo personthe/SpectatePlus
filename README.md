@@ -8,21 +8,24 @@ A fast way to change what your H3VR spectator window shows.
 - Spawns from the wrist menu
 - 3rd person, FPS, Mount and Tripod cameras
 - Preview screen with a foldable menu
+- Pin the preview in place, or hide it
+- Resize the preview
+- 180° camera swing and a mirrored guide camera
+- Free rotation on the tripod and pinned preview
 - Laser drag from a distance
 - Hide the scenery for green screen
 - FOV slider from 10 to 150
 
 ## Gallery
-<p align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/10_menu_closeup.gif" width="800"><br>Menu mock-up</p>
+<p align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/menu.png" width="800"></p>
 
 <table>
-<tr><td align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/01_spawn.gif" width="390"><br>Spawn</td><td align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/06_modes.gif" width="390"><br>Camera modes</td></tr>
-<tr><td align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/02_laser_camera.gif" width="390"><br>Laser drag camera</td><td align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/03_laser_screen.gif" width="390"><br>Laser drag screen</td></tr>
-<tr><td align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/04_hand_grab.gif" width="390"><br>Pull to hand</td><td align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/05_fov.gif" width="390"><br>FOV</td></tr>
-<tr><td align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/07_mount.gif" width="390"><br>Mount</td><td align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/08_tripod.gif" width="390"><br>Tripod</td></tr>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/hide-preview.gif" width="390"><br>Hide preview</td><td align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/resize.gif" width="390"><br>Resize</td></tr>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/mirror-camera.gif" width="390"><br>Mirrored camera</td><td align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/orbit-180.gif" width="390"><br>180°</td></tr>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/green-screen-fov.gif" width="390"><br>Green screen and FOV</td><td align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/mount.gif" width="390"><br>Mount</td></tr>
 </table>
 
-<p align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/09_hotdog_menu.gif" width="390"><br>Fold the menu</p>
+<p align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/tripod.png" width="800"><br>Tripod</p>
 
 ## Use
 | Do | How |
@@ -32,6 +35,10 @@ A fast way to change what your H3VR spectator window shows.
 | Pull to hand | Hold grip and trigger |
 | Menu buttons | Point and pull the trigger |
 | Fold the menu | Point at the hotdog |
+| Pin the preview | Tripod icon |
+| Hide the preview | Eye icon |
+| Bring it back | Eye icon, or **SPECTATE+** on the wrist menu |
+| Swing the camera | **180**, in 3rd person |
 | Mount | Let go near a Picatinny rail |
 
 ## Requires

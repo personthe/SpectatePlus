@@ -30,7 +30,7 @@ namespace SpectatePlus
             yaw = Quaternion.Euler(0f, facing.eulerAngles.y, 0f);
         }
 
-        // the tripod stands in the world instead of following you
+        // the tripod, and a pinned screen, stay in the world instead of following you
         public bool World;
 
         // the mount camera can be clipped onto a rail
@@ -143,9 +143,6 @@ namespace SpectatePlus
             if (_wasHeld)
             {
                 _wasHeld = false;
-                // a tripod head pans and tilts but never rolls
-                if (World && Mathf.Abs(transform.forward.y) < 0.99f)
-                    transform.rotation = Quaternion.LookRotation(transform.forward, Vector3.up);
                 if (_near != null)
                 {
                     _rail = _near;
@@ -286,6 +283,8 @@ namespace SpectatePlus
                 held.DrawBeam(hand);
                 return;
             }
+            // an icon on the screen gets the trigger, not the screen behind it
+            if (IconButton.Aimed(ray, Range)) return;
             Handle target = null;
             Vector3 point = Vector3.zero;
             float best = Range;
