@@ -22,8 +22,12 @@ namespace SpectatePlus
         private int _sceneMask;
         private Camera _spec;
         private Feed _feed;
-        private Transform _quad, _frame;
-        private Material _screenMat, _dark, _red;
+        private Transform _quad;
+        private Panel _frame;
+        private BoxCollider _screenArea;
+        private bool _shownOpen;
+        private Material _screenMat, _dark, _red, _ink;
+        private Texture2D _inkDot;
         private Mesh _mesh;
         private int _hidden;
         private Renderer[] _visuals;
@@ -52,7 +56,7 @@ namespace SpectatePlus
 
             // screen: low and to the left, facing you
             Vector3 screenPos = head.position + fwd * 0.6f - right * 0.35f - Vector3.up * 0.3f;
-            _screenHandle = MakeHandle("Screen", screenPos, Quaternion.LookRotation(screenPos - head.position), 0.09f);
+            _screenHandle = MakeHandle("Screen", screenPos, Quaternion.LookRotation(screenPos - head.position), 0f);
             _screenHandle.InHandOffset = new Vector3(0f, 0.11f, 0.08f);
             BuildScreen(_screenHandle.transform);
 
@@ -93,7 +97,7 @@ namespace SpectatePlus
             _menu.ReturnMount = _mountHandle.Return;
             _menu.FlipMount = _mountHandle.Flip;
             _menu.Orbit = StartOrbit;
-            _menu.Build(_hidden);
+            _menu.Build(_hidden, _ink);
             _backdrop = _spec.gameObject.AddComponent<Backdrop>();
             _backdrop.Setup(_spec, transform);
             _menu.Background = _backdrop;
@@ -113,13 +117,20 @@ namespace SpectatePlus
 
             int layer = LayerMask.NameToLayer("Interactable");
             if (layer >= 0) go.layer = layer;
-            var sphere = go.AddComponent<SphereCollider>();
-            sphere.isTrigger = true;
-            sphere.radius = radius;
+            // no radius: a flat box over the whole picture, sized along with it
+            Collider grip;
+            if (radius > 0f)
+            {
+                var sphere = go.AddComponent<SphereCollider>();
+                sphere.radius = radius;
+                grip = sphere;
+            }
+            else grip = _screenArea = go.AddComponent<BoxCollider>();
+            grip.isTrigger = true;
 
             var handle = go.AddComponent<Handle>();
             handle.ControlType = FVRInteractionControlType.GrabHold;
-            handle.Grip = sphere;
+            handle.Grip = grip;
             handle.Remember();
             return handle;
         }
@@ -209,8 +220,6 @@ namespace SpectatePlus
 
         private void BuildScreen(Transform t)
         {
-            _frame = Part(PrimitiveType.Cube, t, new Vector3(0f, 0f, 0.008f), Vector3.one, _dark).transform;
-
             _mesh = new Mesh();
             _mesh.vertices = new[] { new Vector3(-0.5f, -0.5f), new Vector3(-0.5f, 0.5f), new Vector3(0.5f, 0.5f), new Vector3(0.5f, -0.5f) };
             _mesh.uv = new[] { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) };
@@ -220,6 +229,13 @@ namespace SpectatePlus
             Shader shader = Shader.Find("Unlit/Texture");
             if (shader == null) shader = Shader.Find("UI/Default");
             _screenMat = new Material(shader);
+            // the window itself is solid, so what is behind it stays behind it
+            _inkDot = new Texture2D(1, 1);
+            _inkDot.SetPixel(0, 0, Menu.Hex(Menu.Ink));
+            _inkDot.Apply();
+            _ink = new Material(shader);
+            _ink.mainTexture = _inkDot;
+            _frame = new Panel(t, "Frame", _hidden, _ink, 0.002f, true);
 
             var quad = new GameObject("Picture");
             quad.layer = _hidden;
@@ -252,29 +268,33 @@ namespace SpectatePlus
                 }
                 _restWidth = w;
             }
-            if (w == _shownWidth) return;
+            bool open = Plugin.MenuOpen.Value;
+            if (w == _shownWidth && open == _shownOpen) return;
             _shownWidth = w;
-            float h = w / _aspect;
+            _shownOpen = open;
+            float h = w / _aspect, m = h / Menu.PictureHeight, border = Menu.Border * m;
             // while the slider is held the right-hand edge stays put, so the menu does not move from under the laser
             _shift = sizing ? (_restWidth - w) / 2f : 0f;
             _quad.localScale = new Vector3(w, h, 1f);
             _quad.localPosition = new Vector3(_shift, 0f, 0f);
-            _frame.localScale = new Vector3(w + 0.012f, h + 0.012f, 0.01f);
-            _frame.localPosition = new Vector3(_shift, 0f, 0.008f);
-            // the screen's grab ball keeps clear of the icons above it
-            _screenHandle.Grip.GetComponent<SphereCollider>().radius = Mathf.Clamp(h * 0.45f, 0.03f, 0.09f);
+            // with the menu out the two are one window, so only the outer corners are round
+            _frame.Shape(Menu.PictureHeight * _aspect + Menu.Border * 2f, Menu.Height, Menu.Corner, true, !open);
+            _frame.transform.localScale = new Vector3(m, m, 1f);
+            _frame.transform.localPosition = new Vector3(_shift, 0f, 0.002f);
+            // the picture can be taken hold of anywhere, corner to corner
+            _screenArea.size = new Vector3(w, h, 0.04f);
+            _screenArea.center = new Vector3(_shift, 0f, 0f);
 
             // two icons along the top, from the left corner
-            float k = Mathf.Clamp(w / 0.32f, 0.8f, 2.5f), size = IconButton.Size * k;
-            float x = _shift - w / 2f - 0.006f + size / 2f, y = h / 2f + 0.006f + size * 0.6f;
+            float k = Mathf.Clamp(m, 0.8f, 2.5f), size = IconButton.Size * k;
+            float x = _shift - w / 2f - border + size / 2f, y = h / 2f + border + 0.005f * k + size / 2f;
             _pin.Place(new Vector3(x, y, 0f), k);
-            _eye.Place(new Vector3(x + size * 1.15f, y, 0f), k);
+            _eye.Place(new Vector3(x + size + 0.005f * k, y, 0f), k);
 
             if (_menu == null || sizing) return;
             // the menu hangs off the right-hand edge and grows with the screen
-            float m = w / 0.32f;
-            _menu.transform.localScale = Vector3.one * m;
-            _menu.transform.localPosition = new Vector3(w / 2f + 0.006f + Menu.Width * m / 2f, 0f, 0f);   // flush with the frame
+            _menu.transform.localScale = new Vector3(m, m, 1f);
+            _menu.transform.localPosition = new Vector3(w / 2f + border + Menu.Width * m / 2f, 0f, 0f);   // flush with the frame
         }
 
         private void BuildGuide(Transform t)
@@ -429,7 +449,7 @@ namespace SpectatePlus
             Show(_screenHandle, screen);
             _screenHandle.Grip.enabled = seen;
             _quad.gameObject.SetActive(seen);
-            _frame.gameObject.SetActive(seen);
+            _frame.transform.gameObject.SetActive(seen);
             _pin.gameObject.SetActive(seen);
             _menu.gameObject.SetActive(seen);
             _feed.enabled = screen && seen;
@@ -500,6 +520,9 @@ namespace SpectatePlus
             if (_eye != null) _eye.Dispose();
             if (_blue != null) Destroy(_blue);
             if (_screenMat != null) Destroy(_screenMat);
+            if (_ink != null) Destroy(_ink);
+            if (_inkDot != null) Destroy(_inkDot);
+            if (_frame != null) Destroy(_frame.Mesh);
             if (_dark != null) Destroy(_dark);
             if (_red != null) Destroy(_red);
             if (_mesh != null) Destroy(_mesh);

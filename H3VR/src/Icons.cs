@@ -8,13 +8,14 @@ namespace SpectatePlus
     // The two small square buttons on top of the preview screen.
     internal class IconButton : FVRPointable
     {
-        public const float Size = 0.03f;
+        public const float Size = 0.027f;
         public Action Click;
 
         private static readonly List<IconButton> All = new List<IconButton>();
         private BoxCollider _box;
         private Material _back, _front;
         private Mesh _mesh;
+        private Panel _face;
         private Texture2D _picture;
 
         public static IconButton Make(Transform parent, string name, Texture2D picture, int visualLayer, int pointLayer)
@@ -45,13 +46,15 @@ namespace SpectatePlus
         private void Build(Texture2D picture, int layer)
         {
             _picture = picture;
-            float h = Size / 2f;
+            float h = Size * 0.43f;
             _mesh = new Mesh();
             _mesh.vertices = new[] { new Vector3(-h, -h), new Vector3(-h, h), new Vector3(h, h), new Vector3(h, -h) };
             _mesh.uv = new[] { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0f) };
             _mesh.colors = new[] { Color.white, Color.white, Color.white, Color.white };
             _mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
-            _back = Layer("Back", layer, 3000, 0.0004f);
+            _back = new Material(Shader.Find("Sprites/Default"));
+            _back.renderQueue = 3000;
+            _face = new Panel(transform, "Back", layer, _back, 0.0004f).Shape(Size, Size, 0.004f);
             _front = Layer("Icon", layer, 3001, 0f);
             _front.mainTexture = _picture;
         }
@@ -77,9 +80,9 @@ namespace SpectatePlus
 
         public void Draw(bool on)
         {
-            Color back = on ? Menu.Hex(0x3f7f79) : Menu.Hex(0x232830);
+            Color back = Menu.Hex(on ? Menu.Lit : Menu.Idle);
             if (m_isBeingPointedAt) back = Color.Lerp(back, Color.white, 0.15f);
-            _back.color = Menu.Show(back);
+            _face.Paint(back);
             _front.color = Menu.Show(Menu.Hex(0xd5dae3));
         }
 
@@ -93,6 +96,7 @@ namespace SpectatePlus
         {
             All.Remove(this);
             Destroy(_mesh);
+            Destroy(_face.Mesh);
             Destroy(_back);
             Destroy(_front);
             Destroy(_picture);

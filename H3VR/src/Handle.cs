@@ -7,7 +7,7 @@ namespace SpectatePlus
     // A grabbable object that keeps its place relative to your body.
     internal class Handle : FVRInteractiveObject
     {
-        public SphereCollider Grip;
+        public Collider Grip;
         public Vector3 InHandOffset;
         public Vector3 LocalPos;
         public Quaternion LocalRot;
