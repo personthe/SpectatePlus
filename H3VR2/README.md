@@ -14,6 +14,7 @@ A fast way to change what your H3VR2 spectator window shows, on PC through [RETU
 - 180° camera swing and a mirrored guide camera
 - Laser drag from a distance
 - FOV slider from 10 to 150
+- Stays on through levels and the Hub until you turn it off
 
 ## Gallery
 <p align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/h3vr2/window.png" width="800"></p>
@@ -30,7 +31,8 @@ A fast way to change what your H3VR2 spectator window shows, on PC through [RETU
 | Move | Grab, or laser grab from a distance. The preview grabs anywhere on the picture |
 | Pull to hand | Hold grip and trigger |
 | Menu buttons | Point and pull the trigger |
-| Fold the menu | Point at the hotdog |
+| Fold the menu | Point at the hotdog and pull the trigger |
+| Turn it off | **X** on the menu |
 | Pin the preview | Tripod icon |
 | Hide the preview | Eye icon |
 | Bring it back | Eye icon, or **SPECTATE+** on the wrist menu |
@@ -38,7 +40,7 @@ A fast way to change what your H3VR2 spectator window shows, on PC through [RETU
 | Mount | Let go near a rail |
 
 ## Install
-RETUBED window, **Mods**, **Install from PC**, pick [SpectatePlus2-0.5.0.zip](https://github.com/personthe/SpectatePlus/raw/main/H3VR2/thunderstore/SpectatePlus2-0.5.0.zip).
+RETUBED window, **Mods**, **Install from PC**, pick [SpectatePlus2-0.6.0.zip](https://github.com/personthe/SpectatePlus/raw/main/H3VR2/thunderstore/SpectatePlus2-0.6.0.zip).
 
 ## Requires
 [RETUBED](https://github.com/TimBuckrue/RETUBED) 0.3.4 with mods on

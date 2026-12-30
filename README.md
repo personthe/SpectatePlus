@@ -11,7 +11,7 @@ A fast way to change what your spectator window shows.
 | Game | Version | Download |
 | --- | --- | --- |
 | [H3VR](H3VR) | 1.12.1 | [SpectatePlus-1.12.1.zip](https://github.com/personthe/SpectatePlus/raw/main/H3VR/thunderstore/SpectatePlus-1.12.1.zip) |
-| [H3VR2](H3VR2) | 0.5.0 | [SpectatePlus2-0.5.0.zip](https://github.com/personthe/SpectatePlus/raw/main/H3VR2/thunderstore/SpectatePlus2-0.5.0.zip) |
+| [H3VR2](H3VR2) | 0.6.0 | [SpectatePlus2-0.6.0.zip](https://github.com/personthe/SpectatePlus/raw/main/H3VR2/thunderstore/SpectatePlus2-0.6.0.zip) |
 
 Licensed AGPL-3.0.
 

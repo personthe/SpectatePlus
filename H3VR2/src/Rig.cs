@@ -7,6 +7,14 @@ using UnityEngine.Rendering.Universal;
 
 namespace SpectatePlus
 {
+    // How you had it set up, so it can be put back the same in the next level.
+    internal class Setup
+    {
+        public Pose Camera, Screen, Mount, Tripod;
+        public bool Pinned, Clipped, TripodPlaced, CameraHidden, Bare;
+        public Vector3 Facing;
+    }
+
     // The camera, the preview screen with its menu, and the desktop window. Destroying it removes all of it.
     internal class Rig : MonoBehaviour
     {
@@ -19,7 +27,9 @@ namespace SpectatePlus
         private Camera _spec, _window;
         private RenderTexture _rt;
         private Material _picture, _shown, _dark, _red, _blue;
-        private Button _pin, _eye, _fold, _third, _first, _clip, _trip, _camera, _turn, _ret, _fov, _size;
+        private Button _pin, _eye, _fold, _third, _first, _clip, _trip, _camera, _turn, _ret, _fov, _size, _close;
+        private Transform _dog;
+        private float _out = 0.5f;
         private readonly List<Renderer> _visuals = new List<Renderer>();
         private Vector3 _facing, _smoothPos;
         private Quaternion _smoothRot;
@@ -254,7 +264,7 @@ namespace SpectatePlus
             dog.transform.SetParent(t, false);
             _fold = dog.AddComponent<Button>();
             _fold.Size = new Vector2(DogW - Tuck, DogH);
-            Draw.Quad(dog.transform, "Icon", Draw.Flat(Color.white, 2895, Draw.Hotdog()), new Vector3(-Tuck / 2f, 0f, 0.006f), new Vector2(DogW, DogH));
+            _dog = Draw.Quad(dog.transform, "Icon", Draw.Flat(Color.white, 2895, Draw.Hotdog()), new Vector3(-Tuck / 2f, 0f, 0.006f), new Vector2(DogW, DogH));
             _fold.Click = () => Plugin.MenuOpen.Value = !Plugin.MenuOpen.Value;
             _hands.Buttons.Add(_fold);
 
@@ -266,6 +276,8 @@ namespace SpectatePlus
             Plugin.Log.LogInfo("Window backing " + (backed ? "on" : "not available"));
             float y = CardH / 2f - 0.0185f;
             Draw.Text(_panel, "SPECTATE+", new Vector3(0f, y, 0f), new Vector2(W, Row), 0.0135f);
+            _close = Btn(_panel, "X", new Vector3(CardW / 2f - 0.0155f, y), new Vector2(0.019f, 0.019f));
+            _close.Click = Plugin.TurnOff;
             y -= 0.0275f;
             float side = (W - Half) / 2f;
             var half = new Vector2(Half, Row);
@@ -354,6 +366,43 @@ namespace SpectatePlus
             _facing = Quaternion.Inverse(Yaw()) * fwd;
         }
 
+        public void Save(Setup s)
+        {
+            s.Camera = _cam.Keep;
+            s.Screen = _screen.Keep;
+            s.Mount = _mount.Keep;
+            s.Tripod = _tripod.Keep;
+            s.Pinned = _screen.World;
+            s.Clipped = _mount.Clipped;
+            s.TripodPlaced = _tripodPlaced;
+            s.CameraHidden = _cameraHidden;
+            s.Bare = Bare;
+            s.Facing = _facing;
+        }
+
+        public void Load(Setup s)
+        {
+            _cam.Restore(s.Camera, false, false);
+            _screen.Restore(s.Screen, s.Pinned, false);
+            _mount.Restore(s.Mount, false, s.Clipped);
+            if (s.TripodPlaced) _tripod.Restore(s.Tripod, true, false);
+            _tripodPlaced = s.TripodPlaced;
+            _cameraHidden = s.CameraHidden;
+            Bare = s.Bare;
+            _facing = s.Facing;
+            _smoothPos = _cam.LocalPos;
+            _smoothRot = _cam.LocalRot;
+        }
+
+        // only half of the hotdog peeks out until you point at it
+        private void Peek()
+        {
+            const float length = DogW - Tuck;
+            _out = Mathf.MoveTowards(_out, _fold.Hover ? 1f : 0.5f, Mathf.Min(Time.deltaTime, 0.033f) * 0.5f / 0.12f);
+            _dog.localPosition = new Vector3(length * _out - length / 2f - DogW / 2f, 0f, 0.006f);
+            _dog.GetComponent<Renderer>().sharedMaterial.color = _fold.Hover ? Color.white : new Color(0.88f, 0.88f, 0.88f, 1f);
+        }
+
         // brings a hidden preview back in front of you
         public void ResetWindow()
         {
@@ -432,7 +481,7 @@ namespace SpectatePlus
                 if (_shift != 0f)
                 {
                     _screen.transform.position += _screen.transform.right * _shift;
-                    _screen.Remember();
+                    _screen.Remember(!_screen.World);
                     _shift = 0f;
                     _shownWidth = 0f;
                 }
@@ -518,6 +567,7 @@ namespace SpectatePlus
             Paint(_ret, Action, _mount.Clipped);
             Paint(_fov, Idle);
             Paint(_size, Idle);
+            Paint(_close, 0x835465);
             float fov = Plugin.Fov.Value, width = Plugin.Width.Value;
             Level(_fov, fov.ToString("0"), Mathf.InverseLerp(10f, 150f, fov));
             Level(_size, (width * 100f).ToString("0"), Mathf.InverseLerp(Small, Big, width));
@@ -566,6 +616,7 @@ namespace SpectatePlus
             Active(_fold, seen);
             Active(_panel, seen && Plugin.MenuOpen.Value);
             LayScreen();
+            Peek();
             Refresh(mode);
 
             Vector3 origin; Quaternion yaw;

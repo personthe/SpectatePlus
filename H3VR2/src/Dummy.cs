@@ -160,7 +160,11 @@ namespace SpectatePlus
 
         private void Follow()
         {
-            if (_go != null && _fromMirror && !_usingMirror) { Object.Destroy(_go); _go = null; _renderers = new Renderer[0]; }
+            if (_go != null && _fromMirror && !_usingMirror)
+            {
+                Object.Destroy(_go); _go = null; _renderers = new Renderer[0];
+                if (_driver != null) { Object.Destroy(_driver); _driver = null; _lead = null; }
+            }
             if (_driver != null && Time.time - _listed > 1f) Conceal();    // its clothes load late too
             if (_go == null)
             {
@@ -211,6 +215,7 @@ namespace SpectatePlus
             _mirror = _driver.GetComponent<PlayerMirrorBody>();
             var skeleton = _mirror.skeleton;
             _from[0] = skeleton.Bone0; _from[1] = skeleton.Bone1; _from[2] = skeleton.Bone2; _from[3] = skeleton.Bone3;
+            if (!_fromMirror) AddPhysics();
             // Joints take the pose they start in as straight, and the copy may have been made mid-bend. So it is
             // straightened before it wakes, as the mirror does each time you step up to it.
             string joined = "";
@@ -255,6 +260,50 @@ namespace SpectatePlus
             }
             Conceal();
             Plugin.Log.LogInfo("Body driver: bending " + _mirror.bending + ", layer " + own + ", spacing" + joined + ", play space " + (Body.Playspace.position.y - floor).ToString("F2") + " above the ground");
+        }
+
+        // The little body on the wrist has the mirror body's bones but none of its physics, so a level
+        // entered without passing a mirror gets the mirror's own settings put on here.
+        private void AddPhysics()
+        {
+            _mirror.enabled = true;
+            _mirror.orientation = PlayerMirrorBody.Orientation.Mirror;
+            _mirror.bending = PlayerMirrorBody.Bending.Physics;
+            for (int i = 0; i < 4; i++)
+            {
+                var go = _from[i].gameObject;
+                var rb = go.GetComponent<Rigidbody>();
+                if (rb == null) rb = go.AddComponent<Rigidbody>();
+                rb.mass = 20f;
+                rb.linearDamping = i == 3 ? 0.2f : 0.4f;
+                rb.angularDamping = i == 3 ? 0.3f : 0.6f;
+                rb.isKinematic = i == 3;
+                var capsule = go.GetComponent<CapsuleCollider>();
+                if (capsule == null) capsule = go.AddComponent<CapsuleCollider>();
+                capsule.radius = 0.15f;
+                capsule.height = 0.6f;
+                capsule.direction = 1;
+                capsule.center = Vector3.zero;
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                var j = _from[i].gameObject.GetComponent<ConfigurableJoint>();
+                if (j == null) j = _from[i].gameObject.AddComponent<ConfigurableJoint>();
+                j.connectedBody = _from[i + 1].GetComponent<Rigidbody>();
+                j.anchor = Vector3.up * 0.2f;
+                j.autoConfigureConnectedAnchor = false;
+                j.connectedAnchor = Vector3.down * 0.2f;
+                j.axis = Vector3.up;
+                j.secondaryAxis = Vector3.right;
+                j.xMotion = j.yMotion = j.zMotion = ConfigurableJointMotion.Locked;
+                j.angularXMotion = ConfigurableJointMotion.Locked;
+                j.angularYMotion = j.angularZMotion = ConfigurableJointMotion.Limited;
+                j.angularYZLimitSpring = new SoftJointLimitSpring { spring = 250f, damper = 60f };
+                j.angularYLimit = new SoftJointLimit { limit = 10f };
+                j.angularZLimit = new SoftJointLimit { limit = 10f };
+                j.rotationDriveMode = RotationDriveMode.Slerp;
+                j.slerpDrive = new JointDrive { positionSpring = 5f, positionDamper = 80f, maximumForce = float.MaxValue, useAcceleration = true };
+            }
         }
 
         private void Conceal()
@@ -338,18 +387,11 @@ namespace SpectatePlus
             float floor = Body.Floor;
             Quaternion yaw = Quaternion.LookRotation(Body.Forward);
             _go.transform.SetPositionAndRotation(new Vector3(neck.x, floor, neck.z), yaw);
-            if (_driver == null && _usingMirror) Drive();
-            if (_driver != null)
-            {
-                // physics runs a little behind, so the whole body is carried onto where your head is right now
-                Vector3 late = neck - Flip(_from[3].position);
-                for (int i = 0; i < 3; i++) _bone[i].SetPositionAndRotation(Flip(_from[i].position) + late, Flip(_from[i].rotation));
-                _bone[3].SetPositionAndRotation(neck, Body.Head.rotation);
-                return;
-            }
-            // only the little body on the wrist so far: stand it under the head until a mirror is seen
-            float step = Mathf.Clamp((neck.y - floor - 0.3f) / 3f, 0.12f, 0.4f);
-            for (int i = 0; i < 4; i++) _bone[i].SetPositionAndRotation(neck - Vector3.up * step * (3 - i), i == 3 ? Body.Head.rotation : yaw);
+            if (_driver == null) Drive();
+            // physics runs a little behind, so the whole body is carried onto where your head is right now
+            Vector3 late = neck - Flip(_from[3].position);
+            for (int i = 0; i < 3; i++) _bone[i].SetPositionAndRotation(Flip(_from[i].position) + late, Flip(_from[i].rotation));
+            _bone[3].SetPositionAndRotation(neck, Body.Head.rotation);
         }
 
         private readonly Transform[] _bone = new Transform[4];
