@@ -10,7 +10,7 @@ namespace SpectatePlus
 {
     internal enum ViewMode { ThirdPerson, FirstPerson, Mount, Tripod }
 
-    [BepInPlugin(Guid, "SPECTATE+", "1.12.0")]
+    [BepInPlugin(Guid, "SPECTATE+", "1.12.1")]
     [BepInDependency("nrgill28.Sodalite", BepInDependency.DependencyFlags.HardDependency)]
     public class Plugin : BaseUnityPlugin
     {

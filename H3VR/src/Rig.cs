@@ -54,8 +54,8 @@ namespace SpectatePlus
             _camHandle.InHandOffset = new Vector3(0f, 0.03f, 0.03f);
             BuildBody(_camHandle.transform);
 
-            // screen: low and to the left, facing you
-            Vector3 screenPos = head.position + fwd * 0.6f - right * 0.35f - Vector3.up * 0.3f;
+            // screen: straight ahead, put in its proper place once its size is known
+            Vector3 screenPos = head.position + fwd * 0.6f;
             _screenHandle = MakeHandle("Screen", screenPos, Quaternion.LookRotation(screenPos - head.position), 0f);
             _screenHandle.InHandOffset = new Vector3(0f, 0.11f, 0.08f);
             BuildScreen(_screenHandle.transform);
@@ -103,6 +103,8 @@ namespace SpectatePlus
             _menu.Background = _backdrop;
             SizeScreen(16f / 9f);
             _visuals = GetComponentsInChildren<Renderer>(true);
+            PlaceScreen();
+            PlaceCamera();
             _smoothPos = _camHandle.LocalPos;
             _smoothRot = _camHandle.LocalRot;
             Camera.onPreCull += OnAnyPreCull;
@@ -159,9 +161,7 @@ namespace SpectatePlus
         private void PlaceTripod()
         {
             Transform head = GM.CurrentPlayerBody.Head;
-            Vector3 fwd = Vector3.ProjectOnPlane(head.forward, Vector3.up);
-            if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.ProjectOnPlane(head.up, Vector3.up);
-            Vector3 pos = head.position + fwd.normalized * 1.3f;
+            Vector3 pos = OverPreview(1.3f);
             _tripodHandle.ForceBreakInteraction();
             _tripodHandle.Puller = null;
             _tripodHandle.transform.position = pos;
@@ -364,21 +364,64 @@ namespace SpectatePlus
             }
         }
 
-        // brings a hidden preview back to where it first appeared
+        // brings a hidden preview back in front of you
         public void ResetWindow()
         {
             Bare = false;
+            PlaceScreen();
+        }
+
+        // your heading, flat
+        private static Vector3 Ahead()
+        {
             Transform head = GM.CurrentPlayerBody.Head;
             Vector3 fwd = Vector3.ProjectOnPlane(head.forward, Vector3.up);
             if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.ProjectOnPlane(head.up, Vector3.up);
-            fwd.Normalize();
-            Vector3 pos = head.position + fwd * 0.6f - Vector3.Cross(Vector3.up, fwd) * 0.35f - Vector3.up * 0.3f;
+            return fwd.normalized;
+        }
+
+        // straight ahead of you, a touch below eye level, further off the bigger it is
+        private void PlaceScreen()
+        {
+            FVRPlayerBody body = GM.CurrentPlayerBody;
+            Transform head = body.Head, space = head.parent != null ? head.parent : body.transform;
+            Vector3 fwd = Ahead();
+            float away = Mathf.Clamp(Plugin.ScreenWidth.Value * 1.25f, 0.6f, 1.5f);
+            // not inside a wall
+            foreach (RaycastHit hit in Physics.RaycastAll(head.position, fwd, away + 0.1f, ~0, QueryTriggerInteraction.Ignore))
+                if (hit.rigidbody == null && !hit.transform.IsChildOf(body.transform) && !hit.transform.IsChildOf(space))
+                    away = Mathf.Min(away, Mathf.Max(0.45f, hit.distance - 0.1f));
+            Vector3 pos = head.position + fwd * away - Vector3.up * 0.12f * away;
             _screenHandle.ForceBreakInteraction();
             _screenHandle.Puller = null;
             _screenHandle.World = false;
             _screenHandle.transform.position = pos;
             _screenHandle.transform.rotation = Quaternion.LookRotation(pos - head.position);
             _screenHandle.Remember();
+            _shift = 0f;
+            _shownWidth = 0f;
+        }
+
+        // the camera looks at you from just over the top of the preview
+        private void PlaceCamera()
+        {
+            Vector3 pos = OverPreview(1.1f);
+            _camHandle.transform.position = pos;
+            _camHandle.transform.rotation = Quaternion.LookRotation(GM.CurrentPlayerBody.Head.position - pos);
+            _camHandle.Remember();
+            FaceNow();
+        }
+
+        // a spot straight ahead, high enough to be seen over the preview when that is in the way
+        private Vector3 OverPreview(float distance)
+        {
+            Transform head = GM.CurrentPlayerBody.Head;
+            Vector3 fwd = Ahead(), to = _screenHandle.transform.position - head.position;
+            float w = Plugin.ScreenWidth.Value, away = Vector3.Dot(to, fwd), up = 0f;
+            float aside = Mathf.Abs(Vector3.Dot(to, Vector3.Cross(Vector3.up, fwd)));
+            if (away > 0.2f && aside < w / 2f + 0.1f)
+                up = Mathf.Clamp((to.y + w / _aspect / 2f) / away * distance + 0.09f, 0f, 0.6f);
+            return head.position + fwd * distance + Vector3.up * up;
         }
 
         private void BuildCamera()
