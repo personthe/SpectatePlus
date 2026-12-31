@@ -10,7 +10,7 @@ namespace SpectatePlus
 {
     internal enum ViewMode { ThirdPerson, FirstPerson, Mount, Tripod }
 
-    [BepInPlugin(Guid, "SPECTATE+", "1.12.1")]
+    [BepInPlugin(Guid, "SPECTATE+", "1.13.0")]
     [BepInDependency("nrgill28.Sodalite", BepInDependency.DependencyFlags.HardDependency)]
     public class Plugin : BaseUnityPlugin
     {
@@ -48,6 +48,61 @@ namespace SpectatePlus
             WristMenuAPI.SpawnSection.Buttons.Add(new WristMenuButton("SPECTATE+", (sender, args) => Toggle()));
         }
 
+        private bool _on;               // you switched it on and have not switched it off
+        private Setup _setup;
+        private float _readySince;
+        private int _failed;
+
+        private static bool Ready
+        {
+            get { return GM.CurrentPlayerBody != null && GM.CurrentPlayerBody.Head != null && GM.CurrentPlayerBody.EyeCam != null; }
+        }
+
+        // a new level takes the camera with it, so it is put back as you had it
+        private void Update()
+        {
+            if (!_on || _rig != null || !Ready) { _readySince = 0f; return; }
+            if (_readySince == 0f) _readySince = Time.unscaledTime;
+            if (Time.unscaledTime - _readySince < 0.5f) return;
+            _readySince = 0f;
+            if (Spawn()) _failed = 0;
+            else if (++_failed >= 5) { _failed = 0; TurnOff(); }
+        }
+
+        // kept every frame, since a level can be gone without warning
+        private void LateUpdate()
+        {
+            if (!_on || _rig == null || !Ready) return;
+            if (_setup == null) _setup = new Setup();
+            _rig.Save(_setup);
+        }
+
+        internal void TurnOff()
+        {
+            _on = false;
+            _setup = null;
+            if (_rig != null) Destroy(_rig.gameObject);
+            _rig = null;
+        }
+
+        private bool Spawn()
+        {
+            try
+            {
+                _rig = new GameObject("SpectatePlus").AddComponent<Rig>();
+                _rig.Build();
+                if (_setup != null) _rig.Load(_setup);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Logger.LogError("Could not spawn the camera: " + e);
+                if (_rig != null) Destroy(_rig.gameObject);
+                _rig = null;
+                return false;
+            }
+        }
+
         private void Toggle()
         {
             // hidden with the eye button: the wrist button brings the preview back instead of putting everything away
@@ -56,24 +111,8 @@ namespace SpectatePlus
                 _rig.ResetWindow();
                 return;
             }
-            if (_rig != null)
-            {
-                Destroy(_rig.gameObject);
-                _rig = null;
-                return;
-            }
-            if (GM.CurrentPlayerBody == null) return;
-            try
-            {
-                _rig = new GameObject("SpectatePlus").AddComponent<Rig>();
-                _rig.Build();
-            }
-            catch (Exception e)
-            {
-                Logger.LogError("Could not spawn the camera: " + e);
-                if (_rig != null) Destroy(_rig.gameObject);
-                _rig = null;
-            }
+            if (_on) { TurnOff(); return; }
+            if (Ready) _on = Spawn();
         }
     }
 }

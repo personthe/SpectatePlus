@@ -15,6 +15,7 @@ A fast way to change what your H3VR spectator window shows.
 - Laser drag from a distance
 - Hide the scenery for green screen
 - FOV slider from 10 to 150
+- Stays on through scenes until you turn it off
 
 ## Gallery
 <p align="center"><img src="https://raw.githubusercontent.com/personthe/SpectatePlus/main/images/menu.png" width="800"></p>
@@ -35,6 +36,7 @@ A fast way to change what your H3VR spectator window shows.
 | Pull to hand | Hold grip and trigger |
 | Menu buttons | Point and pull the trigger |
 | Fold the menu | Point at the hotdog |
+| Turn it off | **X** on the menu |
 | Pin the preview | Tripod icon |
 | Hide the preview | Eye icon |
 | Bring it back | Eye icon, or **SPECTATE+** on the wrist menu |

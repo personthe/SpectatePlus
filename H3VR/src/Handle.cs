@@ -11,6 +11,9 @@ namespace SpectatePlus
         public Vector3 InHandOffset;
         public Vector3 LocalPos;
         public Quaternion LocalRot;
+        public Vector3 SetPos;          // where you last put it, relative to your body
+        public Quaternion SetRot;
+        private float _reclip;
 
         private bool _far, _inHand;
         private Vector3 _offset;
@@ -115,6 +118,40 @@ namespace SpectatePlus
 
         public void Remember()
         {
+            Note();
+            SetPos = LocalPos;
+            SetRot = LocalRot;
+        }
+
+        // the pose to take to the next level: one left standing in the world keeps where you set it
+        public Vector3 KeepPos { get { return World ? SetPos : LocalPos; } }
+        public Quaternion KeepRot { get { return World ? SetRot : LocalRot; } }
+
+        public void Restore(Vector3 pos, Quaternion rot, bool world, bool clipped)
+        {
+            World = world;
+            LocalPos = SetPos = pos;
+            LocalRot = SetRot = rot;
+            Vector3 origin;
+            Quaternion yaw;
+            Anchor(out origin, out yaw);
+            transform.position = origin + yaw * LocalPos;
+            transform.rotation = yaw * LocalRot;
+            // your gear can load a moment after you do, so look for the rail for a while
+            _reclip = clipped ? Time.time + 8f : 0f;
+        }
+
+        private void Clip()
+        {
+            _rail = _near;
+            _railPos = _rail.transform.InverseTransformPoint(_nearPos);
+            _railRot = Quaternion.Inverse(_rail.transform.rotation) * _nearRot;
+            _near = null;
+        }
+
+        // follows where it is now, without counting as you placing it
+        private void Note()
+        {
             Vector3 origin;
             Quaternion yaw;
             Anchor(out origin, out yaw);
@@ -136,6 +173,7 @@ namespace SpectatePlus
             {
                 _wasHeld = true;
                 _rail = null;
+                _reclip = 0f;
                 if (Clips) FindRail();
                 Remember();
                 return;
@@ -143,24 +181,23 @@ namespace SpectatePlus
             if (_wasHeld)
             {
                 _wasHeld = false;
-                if (_near != null)
-                {
-                    _rail = _near;
-                    _railPos = _rail.transform.InverseTransformPoint(_nearPos);
-                    _railRot = Quaternion.Inverse(_rail.transform.rotation) * _nearRot;
-                    _near = null;
-                }
+                if (_near != null) Clip();
+            }
+            else if (_reclip > Time.time && _rail == null)
+            {
+                FindRail();
+                if (_near != null) Clip();
             }
             if (_rail != null)
             {
                 transform.position = _rail.transform.TransformPoint(_railPos);
                 transform.rotation = _rail.transform.rotation * _railRot;
-                Remember();
+                Note();
                 return;
             }
             if (World)
             {
-                Remember();
+                Note();
                 return;
             }
             Vector3 origin;

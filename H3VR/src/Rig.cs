@@ -3,6 +3,15 @@ using UnityEngine;
 
 namespace SpectatePlus
 {
+    // How you had it set up, so it can be put back the same in the next level.
+    internal class Setup
+    {
+        public readonly Vector3[] Pos = new Vector3[4];
+        public readonly Quaternion[] Rot = new Quaternion[4];
+        public bool Pinned, Clipped, TripodPlaced, CameraHidden, NoScenery, Bare;
+        public Vector3 Facing;
+    }
+
     // The camera handle, the preview screen and the desktop camera. Destroying it removes all three.
     internal class Rig : MonoBehaviour
     {
@@ -97,6 +106,7 @@ namespace SpectatePlus
             _menu.ReturnMount = _mountHandle.Return;
             _menu.FlipMount = _mountHandle.Flip;
             _menu.Orbit = StartOrbit;
+            _menu.Close = Plugin.Instance.TurnOff;
             _menu.Build(_hidden, _ink);
             _backdrop = _spec.gameObject.AddComponent<Backdrop>();
             _backdrop.Setup(_spec, transform);
@@ -362,6 +372,40 @@ namespace SpectatePlus
                 Mirror(_camHandle, _guideHandle);
                 _guideHandle.Follow();
             }
+        }
+
+        private Handle[] Kept { get { return new[] { _camHandle, _screenHandle, _mountHandle, _tripodHandle }; } }
+
+        public void Save(Setup s)
+        {
+            Handle[] kept = Kept;
+            for (int i = 0; i < kept.Length; i++)
+            {
+                s.Pos[i] = kept[i].KeepPos;
+                s.Rot[i] = kept[i].KeepRot;
+            }
+            s.Pinned = _screenHandle.World;
+            s.Clipped = _mountHandle.Clipped;
+            s.TripodPlaced = _tripodPlaced;
+            s.CameraHidden = _menu.CameraHidden;
+            s.NoScenery = _backdrop.On;
+            s.Bare = Bare;
+            s.Facing = _facing;
+        }
+
+        public void Load(Setup s)
+        {
+            _camHandle.Restore(s.Pos[0], s.Rot[0], false, false);
+            _screenHandle.Restore(s.Pos[1], s.Rot[1], s.Pinned, false);
+            _mountHandle.Restore(s.Pos[2], s.Rot[2], false, s.Clipped);
+            if (s.TripodPlaced) _tripodHandle.Restore(s.Pos[3], s.Rot[3], true, false);
+            _tripodPlaced = s.TripodPlaced;
+            _menu.CameraHidden = s.CameraHidden;
+            _backdrop.On = s.NoScenery;
+            Bare = s.Bare;
+            _facing = s.Facing;
+            _smoothPos = _camHandle.LocalPos;
+            _smoothRot = _camHandle.LocalRot;
         }
 
         // brings a hidden preview back in front of you

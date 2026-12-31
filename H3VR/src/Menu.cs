@@ -18,13 +18,13 @@ namespace SpectatePlus
 
         public Backdrop Background;
         public bool CameraHidden;
-        public Action BringTripod, ReturnMount, FlipMount, Orbit;
+        public Action BringTripod, ReturnMount, FlipMount, Orbit, Close;
         private float _slid = -1f;
         public bool Sizing { get { return Time.time - _slid < 0.2f; } }
         public bool Mounted;
 
         private readonly List<MenuButton> _buttons = new List<MenuButton>();
-        private MenuButton _third, _first, _mount, _tripod, _camera, _turn, _return, _scenery, _fov, _size;
+        private MenuButton _third, _first, _mount, _tripod, _camera, _turn, _return, _scenery, _fov, _size, _close;
         private Lettering _title;
         private Transform _panel;
         private HotdogTab _tab;
@@ -54,6 +54,9 @@ namespace SpectatePlus
             float y = Height / 2f - 0.0175f, side = (Wide - Half) / 2f;
             _title = new Lettering(this, _panel, TitleSize, new Vector3(0f, y, -0.0006f), Wide, 0);
             _title.Set("SPECTATE+");
+            _close = Make("X", 0x835465, Width / 2f - 0.0155f, y, 0.019f, 0.019f);
+            _close.Rest = 0x835465;
+            _close.Click = () => Close();
             y -= 0.0255f;
             _third = Make("3rd person", Lit, -side, y, Half);
             _first = Make("FPS", 0x6a5f86, side, y, Half);
@@ -128,7 +131,7 @@ namespace SpectatePlus
             return 5;
         }
 
-        private MenuButton Make(string text, int accent, float x, float y, float width)
+        private MenuButton Make(string text, int accent, float x, float y, float width, float height = Row)
         {
             var go = new GameObject("Button " + text);
             go.layer = _pointLayer;
@@ -137,14 +140,14 @@ namespace SpectatePlus
 
             var box = go.AddComponent<BoxCollider>();
             box.isTrigger = true;
-            box.size = new Vector3(width, Row, 0.006f);
+            box.size = new Vector3(width, height, 0.006f);
 
             var button = go.AddComponent<MenuButton>();
             button.MaxPointingRange = 8f;
             button.Box = box;
             button.Text = text;
             button.Accent = accent;
-            button.Face = new Panel(go.transform, "Face", _visualLayer, _faces, 0f).Shape(width, Row, Round);
+            button.Face = new Panel(go.transform, "Face", _visualLayer, _faces, 0f).Shape(width, height, Round);
             button.Label = new Lettering(this, go.transform, LetterSize, new Vector3(0f, 0f, -0.0006f), width - 0.010f, 0);
             _buttons.Add(button);
             return button;
