@@ -8,7 +8,7 @@ namespace SpectatePlus
 {
     internal enum ViewMode { ThirdPerson, FirstPerson, Mount, Tripod }
 
-    [BepInPlugin("glasshead.spectateplus2", "SPECTATE+", "0.6.0")]
+    [BepInPlugin("glasshead.spectateplus2", "SPECTATE+", "0.6.7")]
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;

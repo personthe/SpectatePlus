@@ -22,6 +22,13 @@ namespace SpectatePlus
         private static bool _fromMirror;
         private static PlayerMirrorBody _ours;
 
+        // a body one of our mods has already put together: its segments are plain, with no physics to copy
+        private static bool Made(PlayerMirrorBody b)
+        {
+            var bone = b.skeleton != null ? b.skeleton.Bone0 : null;
+            return bone == null || bone.name.StartsWith("SpectatePlus");
+        }
+
         // picks up a mirror's body whenever the scene has one; the small one on the wrist will do until then
         public static void Remember()
         {
@@ -29,7 +36,7 @@ namespace SpectatePlus
             PlayerMirrorBody best = null;
             foreach (var b in Object.FindObjectsByType<PlayerMirrorBody>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                if (b == _ours || b.transform.root.name.StartsWith("SpectatePlus")) continue;
+                if (b == _ours || b.transform.root.name.StartsWith("SpectatePlus") || Made(b)) continue;
                 if (best == null || b.orientation == PlayerMirrorBody.Orientation.Mirror) best = b;
             }
             if (best == null) return;
@@ -84,6 +91,7 @@ namespace SpectatePlus
             var holder = new GameObject("SpectatePlus body");
             holder.SetActive(false);
             _go = Object.Instantiate(_kept, holder.transform);
+            _go.name = "SpectatePlus body";
             _body = _go.GetComponent<PlayerMirrorBody>();
             _body.enabled = false;              // stepped from Pose, once it has been moved
             _body.orientation = PlayerMirrorBody.Orientation.Mirror;
@@ -215,7 +223,7 @@ namespace SpectatePlus
             _mirror = _driver.GetComponent<PlayerMirrorBody>();
             var skeleton = _mirror.skeleton;
             _from[0] = skeleton.Bone0; _from[1] = skeleton.Bone1; _from[2] = skeleton.Bone2; _from[3] = skeleton.Bone3;
-            if (!_fromMirror) AddPhysics();
+            if (!_fromMirror || _from[0].GetComponent<Rigidbody>() == null) AddPhysics();
             // Joints take the pose they start in as straight, and the copy may have been made mid-bend. So it is
             // straightened before it wakes, as the mirror does each time you step up to it.
             string joined = "";
@@ -252,7 +260,7 @@ namespace SpectatePlus
                 c.excludeLayers = ~(1 << own);
                 c.layerOverridePriority = 100;
             }
-            Plugin.Log.LogInfo("Body at start: " + State());
+            Plugin.Log.LogInfo("Body at start, eyes " + _headOffset.ToString("F2") + " from the head: " + State());
             foreach (string name in new[] { "leftHand", "rightHand" })
             {
                 var hand = Traverse.Create(_mirror).Field(name).GetValue() as Transform;
@@ -367,6 +375,7 @@ namespace SpectatePlus
                     // some levels, or the game itself, may leave these without weight
                     if (!rb.useGravity || Physics.gravity.y > -1f) rb.AddForce(Vector3.down * 9.81f, ForceMode.Acceleration);
                 }
+                Give();
                 Vector3 moved = target - _lead.position;
                 if (moved.sqrMagnitude < 1f) return;
                 foreach (var t in _from)
@@ -379,6 +388,26 @@ namespace SpectatePlus
                 }
             }
             catch (System.Exception e) { Break(e); }
+        }
+
+        private float LookingDown
+        {
+            get { return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(15f, 65f, Mathf.Asin(Mathf.Clamp(-Body.Head.forward.y, -1f, 1f)) * Mathf.Rad2Deg)); }
+        }
+
+        // The top joint will only bend a little, so the body follows your head's tilt and swings out behind
+        // you. Looking down, it is let go, and the weight of the chain hangs it straight.
+        private void Give()
+        {
+            var j = _from[2].GetComponent<ConfigurableJoint>();
+            if (j == null) return;
+            float t = LookingDown;
+            var limit = new SoftJointLimit { limit = Mathf.Lerp(10f, 100f, t) };
+            j.angularYLimit = limit;
+            j.angularZLimit = limit;
+            var drive = j.slerpDrive;
+            drive.positionSpring = Mathf.Lerp(5f, 0f, t);
+            j.slerpDrive = drive;
         }
 
         private void Hang()
@@ -408,6 +437,7 @@ namespace SpectatePlus
         private bool[] _onHead = new bool[0];
         private static readonly AccessTools.FieldRef<SosigSkeleton, int> Cached = AccessTools.FieldRefAccess<SosigSkeleton, int>("frameMatricesFrame");
         private static readonly int HeadMatrix = (int)AccessTools.Field(typeof(SosigSkeleton), "prop_bone3").GetValue(null);
+        private static readonly int ChestMatrix = (int)AccessTools.Field(typeof(SosigSkeleton), "prop_bone2").GetValue(null);
         private MaterialPropertyBlock _block;
 
         // called for every camera just before it draws: whether it gets the body, and whether without the head
@@ -430,19 +460,27 @@ namespace SpectatePlus
             Cached(s.skeleton) = -1;            // it would hand out the last camera's shape again
             Skin.Invoke(s, null);
             if (!headless) return;
-            // the head is drawn together into a point at the neck, which closes the body off neatly
-            Vector3 joint = s.skeleton.transform.InverseTransformPoint(_bone[3].position - _bone[3].up * 0.2f);
-            Matrix4x4 gone = Matrix4x4.zero;
-            gone.SetColumn(3, new Vector4(joint.x, joint.y, joint.z, 1f));
+            // the head goes on straight from the chest, pressed down to a low round end, so the body
+            // stays closed and its full width whichever way you look
             var r = s.Renderer;
-            if (RenderUtils.ShouldUsePropertyBlock(s.gameObject))
+            bool block = RenderUtils.ShouldUsePropertyBlock(s.gameObject);
+            if (_block == null) _block = new MaterialPropertyBlock();
+            if (block) r.GetPropertyBlock(_block);
+            Matrix4x4 chest = block ? _block.GetMatrix(ChestMatrix) : r.material.GetMatrix(ChestMatrix);
+            Transform space = s.skeleton.transform;
+            Vector3 joint = space.InverseTransformPoint(_bone[2].position + _bone[2].up * 0.2f), up = space.InverseTransformDirection(_bone[2].up);
+            const float less = 0.25f - 1f;
+            Matrix4x4 press = Matrix4x4.identity;
+            for (int a = 0; a < 3; a++)
+                for (int b = 0; b < 3; b++) press[a, b] += less * up[a] * up[b];
+            Vector3 stay = joint - press.MultiplyVector(joint);
+            press.SetColumn(3, new Vector4(stay.x, stay.y, stay.z, 1f));
+            if (block)
             {
-                if (_block == null) _block = new MaterialPropertyBlock();
-                r.GetPropertyBlock(_block);
-                _block.SetMatrix(HeadMatrix, gone);
+                _block.SetMatrix(HeadMatrix, press * chest);
                 r.SetPropertyBlock(_block);
             }
-            else r.material.SetMatrix(HeadMatrix, gone);
+            else r.material.SetMatrix(HeadMatrix, press * chest);
         }
 
         public void Destroy()
