@@ -70,6 +70,7 @@ namespace SpectatePlus
                 _next = 0.0;
                 _wanted = _drawn = false;
                 _video = new Video(NewFile(".mp4"), w, h, Fps, _clock);
+                Plugin.Log.LogInfo("Recording at " + w + "x" + h);
             }
             catch (Exception e)
             {
@@ -99,13 +100,16 @@ namespace SpectatePlus
             try
             {
                 video.Listen(Plugin.RecordMic.Value);
-                _readback.Collect(video);
-                if (_drawn) { _readback.Copy(_drawnAt); _drawn = false; }
+                if (_readback.Error != null) throw new InvalidOperationException(_readback.Error);
+                _readback.Tick(video, _drawn, _drawnAt);
+                _drawn = false;
             }
             catch (Exception e)
             {
                 Plugin.Log.LogWarning("Recording stopped: " + e.Message);
                 Stop();
+                _startFailed = true;
+                _failedAt = Time.unscaledTime;
                 return;
             }
             double now = _clock.Elapsed.TotalSeconds;

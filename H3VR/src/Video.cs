@@ -103,7 +103,7 @@ namespace SpectatePlus
                     lock (_queue) { _waiting--; _spare.Enqueue(piece.Data); }
                 }
                 if (written > 0) { writer.Finish(); Plugin.Log.LogInfo("Saved " + _file + " (" + written + " frames)"); }
-                else { writer.Dispose(); writer = null; File.Delete(_file); }
+                else { writer.Dispose(); writer = null; File.Delete(_file); Plugin.Log.LogWarning("No picture arrived, so no video was saved."); }
             }
             catch (Exception e)
             {
