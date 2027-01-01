@@ -15,6 +15,7 @@ A fast way to change what your H3VR spectator window shows.
 - Laser drag from a distance
 - Hide the scenery for green screen
 - FOV slider from 10 to 150
+- Record video and take screenshots, saved to `h3vr-media` on your desktop
 - Stays on through scenes until you turn it off
 
 ## Gallery
@@ -36,6 +37,9 @@ A fast way to change what your H3VR spectator window shows.
 | Pull to hand | Hold grip and trigger |
 | Menu buttons | Point and pull the trigger |
 | Fold the menu | Point at the hotdog |
+| Record | **Record** on the menu, press again to stop |
+| Screenshot | **Screenshot** on the menu |
+| Record your mic | **Mic** on the menu |
 | Turn it off | **X** on the menu |
 | Pin the preview | Tripod icon |
 | Hide the preview | Eye icon |

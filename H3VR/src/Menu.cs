@@ -10,7 +10,7 @@ namespace SpectatePlus
     {
         // the window is measured for a picture this tall, and scaled as a whole from there
         public const float PictureHeight = 0.18f, Border = 0.006f, Height = PictureHeight + Border * 2f, Width = 0.160f, Corner = 0.006f;
-        private const float Wide = 0.146f, Half = 0.0705f, Row = 0.0222f, Step = 0.0262f, Round = 0.004f;
+        private const float Wide = 0.146f, Half = 0.0705f, Row = 0.0198f, Step = 0.0230f, Round = 0.004f;
         private const float LetterSize = 0.0102f, TitleSize = 0.0135f;
         private const int TextSize = 64;
         internal const int Ink = 0x14171d, Idle = 0x2a303b, Action = 0x3b4554, Dim = 0x1b1f27, Lit = 0x4a7672;
@@ -24,7 +24,7 @@ namespace SpectatePlus
         public bool Mounted;
 
         private readonly List<MenuButton> _buttons = new List<MenuButton>();
-        private MenuButton _third, _first, _mount, _tripod, _camera, _turn, _return, _scenery, _fov, _size, _close;
+        private MenuButton _third, _first, _mount, _tripod, _camera, _turn, _return, _scenery, _fov, _size, _close, _record, _shot, _mic;
         private Lettering _title;
         private Transform _panel;
         private HotdogTab _tab;
@@ -51,13 +51,13 @@ namespace SpectatePlus
             var card = new Panel(_panel, "Card", _visualLayer, ink, 0.002f, true).Shape(Width + 0.002f, Height, Corner, false, true);
             card.transform.localPosition += new Vector3(-0.001f, 0f, 0f);
 
-            float y = Height / 2f - 0.0175f, side = (Wide - Half) / 2f;
+            float y = Height / 2f - 0.016f, side = (Wide - Half) / 2f;
             _title = new Lettering(this, _panel, TitleSize, new Vector3(0f, y, -0.0006f), Wide, 0);
             _title.Set("SPECTATE+");
             _close = Make("X", 0x835465, Width / 2f - 0.0155f, y, 0.019f, 0.019f);
             _close.Rest = 0x835465;
             _close.Click = () => Close();
-            y -= 0.0255f;
+            y -= 0.0232f;
             _third = Make("3rd person", Lit, -side, y, Half);
             _first = Make("FPS", 0x6a5f86, side, y, Half);
             y -= Step;
@@ -68,11 +68,19 @@ namespace SpectatePlus
             _turn = Make("180", Action, side, y, Half);
             _return = Make("Return", Action, side, y, Half);
             y -= Step;
-            _scenery = Make("Hide scenery", 0x52704f, 0f, y, Wide);
+            _scenery = Make("Hide scenery", 0x52704f, -side, y, Half);
+            _mic = Make("Mic: Off", Lit, side, y, Half);
             y -= Step;
             _fov = Make("FOV", Idle, 0f, y, Wide);
             y -= Step;
             _size = Make("Size", Idle, 0f, y, Wide);
+            y -= Step;
+            _record = Make("Record", 0xa33b45, -side, y, Half);
+            _shot = Make("Screenshot", Lit, side, y, Half);
+            _record.Rest = _shot.Rest = Action;
+            _record.Click = () => Recorder.Main.Toggle();
+            _shot.Click = () => Recorder.Main.Screenshot();
+            _mic.Click = () => Plugin.RecordMic.Value = !Plugin.RecordMic.Value;
             _camera.Rest = _turn.Rest = _return.Rest = _scenery.Rest = Action;
             Bar(_fov);
             Bar(_size);
@@ -211,6 +219,15 @@ namespace SpectatePlus
             _return.Disabled = !Mounted;
             _scenery.On = Background.On;
             _scenery.Text = Background.On ? "Show scenery" : "Hide scenery";
+
+            Recorder recorder = Recorder.Main;
+            int seconds = (int)recorder.Seconds;
+            _record.On = recorder.Recording || recorder.Failed;
+            _record.Text = recorder.Failed ? "Failed" : recorder.Recording ? "Stop " + seconds / 60 + ":" + (seconds % 60).ToString("00") : "Record";
+            _shot.On = recorder.ShotTaken;
+            _shot.Text = recorder.ShotTaken ? "Saved" : "Screenshot";
+            _mic.On = Plugin.RecordMic.Value;
+            _mic.Text = Plugin.RecordMic.Value ? "Mic: On" : "Mic: Off";
 
             float fov = Plugin.Fov.Value, width = Plugin.ScreenWidth.Value;
             _fov.Reading = fov.ToString("0");

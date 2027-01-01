@@ -10,7 +10,7 @@ namespace SpectatePlus
 {
     internal enum ViewMode { ThirdPerson, FirstPerson, Mount, Tripod }
 
-    [BepInPlugin(Guid, "SPECTATE+", "1.13.0")]
+    [BepInPlugin(Guid, "SPECTATE+", "1.14.0")]
     [BepInDependency("nrgill28.Sodalite", BepInDependency.DependencyFlags.HardDependency)]
     public class Plugin : BaseUnityPlugin
     {
@@ -20,7 +20,8 @@ namespace SpectatePlus
         internal static ConfigEntry<bool> TurnWithBody, ShowScreen;
         internal static ConfigEntry<ViewMode> Mode;
         internal static ConfigEntry<Color> KeyColor;
-        internal static ConfigEntry<bool> MenuOpen;
+        internal static ConfigEntry<bool> MenuOpen, RecordMic;
+        internal static BepInEx.Logging.ManualLogSource Log;
         internal static Plugin Instance;
 
         private Rig _rig;
@@ -28,6 +29,9 @@ namespace SpectatePlus
         private void Awake()
         {
             Instance = this;
+            Log = Logger;
+            RecordMic = Config.Bind("Record", "Microphone", false, "Videos include your microphone.");
+            gameObject.AddComponent<Recorder>();
             Fov = Config.Bind("Camera", "FieldOfView", 70f,
                 new ConfigDescription("Field of view of the spectator camera.", new AcceptableValueRange<float>(10f, 150f)));
             Smoothing = Config.Bind("Camera", "Smoothing", 0.1f,
@@ -81,6 +85,7 @@ namespace SpectatePlus
         {
             _on = false;
             _setup = null;
+            if (Recorder.Main != null) Recorder.Main.Stop();
             if (_rig != null) Destroy(_rig.gameObject);
             _rig = null;
         }

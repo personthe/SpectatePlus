@@ -500,6 +500,7 @@ namespace SpectatePlus
             _feed = go.AddComponent<Feed>();
             _feed.Screen = _screenMat;
             _feed.Resized = SizeScreen;
+            Recorder.Main.Watch(_spec);         // after the feed, so it sees the finished picture
         }
 
         // never draw the camera model or the screen into the spectator window
