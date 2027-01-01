@@ -45,7 +45,7 @@ A fast way to change what your H3VR2 spectator window shows, on PC through [RETU
 | Mount | Let go near a rail |
 
 ## Install
-RETUBED window, **Mods**, **Install from PC**, pick [SpectatePlus2-0.6.7.zip](https://github.com/personthe/SpectatePlus/raw/main/H3VR2/thunderstore/SpectatePlus2-0.6.7.zip).
+RETUBED window, **Mods**, **Install from PC**, pick [SpectatePlus2-0.7.0.zip](https://github.com/personthe/SpectatePlus/raw/main/H3VR2/thunderstore/SpectatePlus2-0.7.0.zip).
 
 ## Requires
 [RETUBED](https://github.com/TimBuckrue/RETUBED) 0.3.4 with mods on
