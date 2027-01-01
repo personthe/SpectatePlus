@@ -27,7 +27,7 @@ namespace SpectatePlus
         private Camera _spec, _window;
         private RenderTexture _rt;
         private Material _picture, _shown, _dark, _red, _blue;
-        private Button _pin, _eye, _fold, _third, _first, _clip, _trip, _camera, _turn, _ret, _fov, _size, _close;
+        private Button _pin, _eye, _fold, _third, _first, _clip, _trip, _camera, _turn, _ret, _fov, _size, _close, _record, _shot;
         private Transform _dog;
         private float _out = 0.5f;
         private readonly List<Renderer> _visuals = new List<Renderer>();
@@ -40,7 +40,7 @@ namespace SpectatePlus
         private Vector2 _framed;
         private bool _framedOpen;
 
-        private const float W = 0.146f, Half = 0.0705f, Row = 0.0255f, Step = 0.0302f, CardW = 0.160f, CardH = 0.192f;
+        private const float W = 0.146f, Half = 0.0705f, Row = 0.0215f, Step = 0.0250f, CardW = 0.160f, CardH = 0.192f;
         private const float PicH = 0.18f, Edge = 0.006f, Corner = 0.006f, Tuck = 0.008f, DogW = 0.054f, DogH = 0.0464f;
         private const int Ink = 0x14171d, Idle = 0x2a303b, Action = 0x3b4554, Dim = 0x1b1f27, Lit = 0x4a7672, Fill = 0x457885;
         private const float Small = 0.15f, Big = 1.2f;
@@ -274,11 +274,11 @@ namespace SpectatePlus
             Draw.Shape(card.GetComponent<MeshFilter>().sharedMesh, new Vector2(CardW + 0.002f, CardH), Corner, false, true);
             bool backed = Draw.Back(_frame, 0.002f) && Draw.Back(card, 0.002f);
             Plugin.Log.LogInfo("Window backing " + (backed ? "on" : "not available"));
-            float y = CardH / 2f - 0.0185f;
+            float y = CardH / 2f - 0.016f;
             Draw.Text(_panel, "SPECTATE+", new Vector3(0f, y, 0f), new Vector2(W, Row), 0.0135f);
             _close = Btn(_panel, "X", new Vector3(CardW / 2f - 0.0155f, y), new Vector2(0.019f, 0.019f));
             _close.Click = Plugin.TurnOff;
-            y -= 0.0275f;
+            y -= 0.024f;
             float side = (W - Half) / 2f;
             var half = new Vector2(Half, Row);
             var wide = new Vector2(W, Row);
@@ -295,6 +295,11 @@ namespace SpectatePlus
             _fov = Bar("FOV", new Vector3(0f, y), wide);
             y -= Step;
             _size = Bar("Size", new Vector3(0f, y), wide);
+            y -= Step;
+            _record = Btn(_panel, "Record", new Vector3(-side, y), half);
+            _shot = Btn(_panel, "Screenshot", new Vector3(side, y), half);
+            _record.Click = () => Recorder.Main.Toggle();
+            _shot.Click = () => Recorder.Main.Screenshot();
 
             _third.Click = () => Plugin.Mode.Value = ViewMode.ThirdPerson;
             _first.Click = () => Plugin.Mode.Value = ViewMode.FirstPerson;
@@ -531,6 +536,12 @@ namespace SpectatePlus
             if (text != null) text.color = usable ? TextOn : TextOff;
         }
 
+        private static void Caption(Button b, string want)
+        {
+            var label = b.GetComponentInChildren<TextMeshPro>(true);
+            if (label.text != want) Write(label, want, Half - 0.008f);
+        }
+
         private static void Level(Button b, string value, float amount)
         {
             b.transform.Find("Value").GetComponent<TextMeshPro>().text = value;
@@ -568,6 +579,12 @@ namespace SpectatePlus
             Paint(_fov, Idle);
             Paint(_size, Idle);
             Paint(_close, 0x835465);
+            var recorder = Recorder.Main;
+            Paint(_record, recorder.Failed ? 0x835465 : recorder.Recording ? 0xa33b45 : Action);
+            Paint(_shot, recorder.ShotTaken ? Lit : Action);
+            int seconds = (int)recorder.Seconds;
+            Caption(_record, recorder.Failed ? "Failed" : recorder.Recording ? "Stop " + seconds / 60 + ":" + (seconds % 60).ToString("00") : "Record");
+            Caption(_shot, recorder.ShotTaken ? "Saved" : "Screenshot");
             float fov = Plugin.Fov.Value, width = Plugin.Width.Value;
             Level(_fov, fov.ToString("0"), Mathf.InverseLerp(10f, 150f, fov));
             Level(_size, (width * 100f).ToString("0"), Mathf.InverseLerp(Small, Big, width));
@@ -589,6 +606,7 @@ namespace SpectatePlus
             if (!Body.Ready || _spec == null) { Destroy(gameObject); return; }
             _hands.Tick();
             Fit();
+            Recorder.Source = _rt;
             ViewMode mode = Plugin.Mode.Value;
             // in first person your own head would be in the way
             BodyView.Spectator = _spec;
@@ -659,6 +677,7 @@ namespace SpectatePlus
             RenderPipelineManager.beginCameraRendering -= Hide;
             if (BodyView.Spectator == _spec) BodyView.Spectator = null;
             if (_spec != null) _spec.targetTexture = null;
+            if (Recorder.Source == _rt) Recorder.Source = null;
             if (_rt != null) { _rt.Release(); Destroy(_rt); }
         }
     }

@@ -8,7 +8,7 @@ namespace SpectatePlus
 {
     internal enum ViewMode { ThirdPerson, FirstPerson, Mount, Tripod }
 
-    [BepInPlugin("glasshead.spectateplus2", "SPECTATE+", "0.6.7")]
+    [BepInPlugin("glasshead.spectateplus2", "SPECTATE+", "0.7.0")]
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -33,6 +33,7 @@ namespace SpectatePlus
             MenuOpen = Config.Bind("Screen", "MenuOpen", true, "Whether the screen menu is unfolded.");
             ShowBody = Config.Bind("Body", "ShowBody", false, "Your body is there for you too, not only for the camera.");
             gameObject.AddComponent<BodyView>();
+            gameObject.AddComponent<Recorder>();
             try { _split = WristRow.Patch(); }
             catch (System.Exception e) { Log.LogWarning(e); }
             WristMenu.PortPagesRequested += AddButton;
@@ -87,6 +88,7 @@ namespace SpectatePlus
         {
             _on = false;
             _setup = null;
+            if (Recorder.Main != null) Recorder.Main.Stop();
             if (_rig != null) Destroy(_rig.gameObject);
             _rig = null;
         }

@@ -14,6 +14,7 @@ A fast way to change what your H3VR2 spectator window shows, on PC through [RETU
 - 180° camera swing and a mirrored guide camera
 - Laser drag from a distance
 - FOV slider from 10 to 150
+- Record video and take screenshots, saved to `retubed-media` on your desktop
 - Stays on through levels and the Hub until you turn it off
 
 ## Gallery
@@ -33,6 +34,8 @@ A fast way to change what your H3VR2 spectator window shows, on PC through [RETU
 | Pull to hand | Hold grip and trigger |
 | Menu buttons | Point and pull the trigger |
 | Fold the menu | Point at the hotdog and pull the trigger |
+| Record | **Record** on the menu, press again to stop |
+| Screenshot | **Screenshot** on the menu |
 | Turn it off | **X** on the menu |
 | Pin the preview | Tripod icon |
 | Hide the preview | Eye icon |
