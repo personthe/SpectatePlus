@@ -36,6 +36,7 @@ A fast way to change what your H3VR2 spectator window shows, on PC through [RETU
 | Fold the menu | Point at the hotdog and pull the trigger |
 | Record | **Record** on the menu, press again to stop |
 | Screenshot | **Screenshot** on the menu |
+| Record your mic | **Mic audio** on the menu |
 | Turn it off | **X** on the menu |
 | Pin the preview | Tripod icon |
 | Hide the preview | Eye icon |

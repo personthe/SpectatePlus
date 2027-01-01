@@ -14,7 +14,7 @@ namespace SpectatePlus
         internal static ManualLogSource Log;
         internal static ConfigEntry<ViewMode> Mode;
         internal static ConfigEntry<float> Fov, Width, Smoothing;
-        internal static ConfigEntry<bool> TurnWithBody, MenuOpen, ShowBody;
+        internal static ConfigEntry<bool> TurnWithBody, MenuOpen, ShowBody, RecordMic;
         private static Rig _rig;
         private static bool _on;                // you switched it on and have not switched it off
         private static Setup _setup;
@@ -32,6 +32,7 @@ namespace SpectatePlus
             Width = Config.Bind("Screen", "Width", 0.32f, "Preview width in metres.");
             MenuOpen = Config.Bind("Screen", "MenuOpen", true, "Whether the screen menu is unfolded.");
             ShowBody = Config.Bind("Body", "ShowBody", false, "Your body is there for you too, not only for the camera.");
+            RecordMic = Config.Bind("Record", "Microphone", false, "Videos include your microphone.");
             gameObject.AddComponent<BodyView>();
             gameObject.AddComponent<Recorder>();
             try { _split = WristRow.Patch(); }

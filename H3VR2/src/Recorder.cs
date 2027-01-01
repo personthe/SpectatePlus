@@ -124,6 +124,7 @@ namespace SpectatePlus
             if (now < _next) return;
             _next = Math.Max(_next + 1.0 / Fps, now);
             Graphics.Blit(Source, _frame);
+            video.Listen(Plugin.RecordMic.Value);
             AsyncGPUReadback.Request(_frame, 0, request =>
             {
                 if (!request.hasError) video.Picture(request.GetData<byte>(), now);
@@ -165,6 +166,11 @@ namespace SpectatePlus
                 if (!piece.Sound) _waiting++;
             }
             _wake.Set();
+        }
+
+        public void Listen(bool mic)
+        {
+            if (_sound != null) _sound.Listen(mic);
         }
 
         // bottom row first, as Unity hands it over; Windows wants the top row first
@@ -236,6 +242,24 @@ namespace SpectatePlus
         private FMOD.DSP _dsp;
         private float[] _samples = new float[8192];
         private long _start = -1, _frames;
+        private volatile Mic _mic;
+        private bool _micFailed;
+
+        public void Listen(bool on)
+        {
+            if (!on)
+            {
+                var old = _mic;
+                _mic = null;
+                if (old != null) old.Dispose();
+                _micFailed = false;
+            }
+            else if (_mic == null && !_micFailed)
+            {
+                try { _mic = new Mic(Rate); }
+                catch (Exception e) { _micFailed = true; Plugin.Log.LogWarning("Recording without your microphone: " + e.Message); }
+            }
+        }
 
         public Sound(Stopwatch clock, Action<byte[], long, long> heard)
         {
@@ -275,6 +299,8 @@ namespace SpectatePlus
                     Put(data, i * 4, left);
                     Put(data, i * 4 + 2, right);
                 }
+                var mic = _mic;
+                if (mic != null) mic.Mix(data);
                 if (_start < 0) _start = (long)(_clock.Elapsed.TotalSeconds * 10000000.0);
                 long time = _start + _frames * 10000000L / Rate;
                 _frames += frames;
@@ -293,6 +319,7 @@ namespace SpectatePlus
 
         public void Dispose()
         {
+            Listen(false);
             if (!_dsp.hasHandle()) return;
             _master.removeDSP(_dsp);
             _dsp.release();

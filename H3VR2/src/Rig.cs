@@ -27,7 +27,7 @@ namespace SpectatePlus
         private Camera _spec, _window;
         private RenderTexture _rt;
         private Material _picture, _shown, _dark, _red, _blue;
-        private Button _pin, _eye, _fold, _third, _first, _clip, _trip, _camera, _turn, _ret, _fov, _size, _close, _record, _shot;
+        private Button _pin, _eye, _fold, _third, _first, _clip, _trip, _camera, _turn, _ret, _fov, _size, _close, _record, _shot, _mic;
         private Transform _dog;
         private float _out = 0.5f;
         private readonly List<Renderer> _visuals = new List<Renderer>();
@@ -40,7 +40,7 @@ namespace SpectatePlus
         private Vector2 _framed;
         private bool _framedOpen;
 
-        private const float W = 0.146f, Half = 0.0705f, Row = 0.0215f, Step = 0.0250f, CardW = 0.160f, CardH = 0.192f;
+        private const float W = 0.146f, Half = 0.0705f, Row = 0.020f, Step = 0.0225f, CardW = 0.160f, CardH = 0.192f;
         private const float PicH = 0.18f, Edge = 0.006f, Corner = 0.006f, Tuck = 0.008f, DogW = 0.054f, DogH = 0.0464f;
         private const int Ink = 0x14171d, Idle = 0x2a303b, Action = 0x3b4554, Dim = 0x1b1f27, Lit = 0x4a7672, Fill = 0x457885;
         private const float Small = 0.15f, Big = 1.2f;
@@ -300,6 +300,9 @@ namespace SpectatePlus
             _shot = Btn(_panel, "Screenshot", new Vector3(side, y), half);
             _record.Click = () => Recorder.Main.Toggle();
             _shot.Click = () => Recorder.Main.Screenshot();
+            y -= Step;
+            _mic = Btn(_panel, "Mic audio", new Vector3(0f, y), wide);
+            _mic.Click = () => Plugin.RecordMic.Value = !Plugin.RecordMic.Value;
 
             _third.Click = () => Plugin.Mode.Value = ViewMode.ThirdPerson;
             _first.Click = () => Plugin.Mode.Value = ViewMode.FirstPerson;
@@ -582,6 +585,11 @@ namespace SpectatePlus
             var recorder = Recorder.Main;
             Paint(_record, recorder.Failed ? 0x835465 : recorder.Recording ? 0xa33b45 : Action);
             Paint(_shot, recorder.ShotTaken ? Lit : Action);
+            bool mic = Plugin.RecordMic.Value;
+            Paint(_mic, mic ? Lit : Idle);
+            var heard = _mic.GetComponentInChildren<TextMeshPro>(true);
+            string words = mic ? "Mic audio: On" : "Mic audio: Off";
+            if (heard.text != words) Write(heard, words, W - 0.008f);
             int seconds = (int)recorder.Seconds;
             Caption(_record, recorder.Failed ? "Failed" : recorder.Recording ? "Stop " + seconds / 60 + ":" + (seconds % 60).ToString("00") : "Record");
             Caption(_shot, recorder.ShotTaken ? "Saved" : "Screenshot");
